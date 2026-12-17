@@ -1,3 +1,4 @@
+import { PhotoPile } from './Photos.jsx';
 import Places from './Places.jsx';
 import React from 'react';
 import MatchGame from './MatchGame.jsx';
@@ -11,7 +12,7 @@ function MediaPlaceholder({ label = 'Твоё фото', emoji = '✳', classNam
   );
 }
 
-function PhotoGrid({ items }) {
+function PhotoGrid({ items, onView }) {
   return (
     <div className="photo-grid">
       {items.map((item, index) => (
@@ -26,6 +27,7 @@ function PhotoGrid({ items }) {
               }}
             />
           )}
+          {item.src && <button className="zoom-art" aria-label="Увеличить фото" onClick={() => onView({ items, index })}>⛶</button>}
           <MediaPlaceholder label="Твоё фото" className="photo-fallback" hidden={Boolean(item.src)} />
           <figcaption>{item.label}</figcaption>
         </figure>
@@ -34,17 +36,50 @@ function PhotoGrid({ items }) {
   );
 }
 
-function VideoMessage({ src, poster, from, index, total }) {
+function VideoMessage({ src, poster, from }) {
+  const player = React.useRef(null);
+  const [fallback, setFallback] = React.useState(null);
+  React.useLayoutEffect(() => {
+    const video = player.current;
+    if (!video) return;
+    let active = true;
+    async function play() {
+      try {
+        await video.play();
+      } catch (error) {
+        if (!active || error.name !== 'NotAllowedError') return;
+        video.muted = true;
+        try {
+          await video.play();
+          if (active) setFallback('muted');
+        } catch {
+          if (active) setFallback('blocked');
+        }
+      }
+    }
+    play();
+    return () => {
+      active = false;
+      video.pause();
+    };
+  }, [src]);
   const [unavailable, setUnavailable] = React.useState(false);
   return (
     <figure className="clip">
-      <figcaption>
-        {total && <small>Поздравление {index + 1} / {total}</small>}
-        <strong>{from}</strong>
-      </figcaption>
+      <figcaption><strong>{from}</strong></figcaption>
       {src && !unavailable ? (
-        <video controls playsInline preload="metadata" poster={poster || undefined}
+        <div className="video-stage"><video ref={player} controls playsInline preload="auto"
+          onVolumeChange={e => { if (!e.currentTarget.muted) setFallback(null); }}
+          onPlaying={() => setFallback(value => value === 'blocked' ? null : value)} poster={poster || undefined}
+          onLoadedMetadata={({ currentTarget: video }) => {
+            video.style.setProperty('--ratio', video.videoWidth / video.videoHeight);
+          }}
           src={src} aria-label={`Поздравление от ${from}`} onError={() => setUnavailable(true)} />
+          {fallback && <button className="enable-video" onClick={() => {
+            player.current.muted = false;
+            player.current.play().catch(() => setFallback('blocked'));
+          }}>{fallback === 'muted' ? 'Включить звук' : 'Смотреть видео'}</button>}
+        </div>
       ) : (
         <p>Видео недоступно. {src && <a href={src}>Открыть файл</a>}</p>
       )}
@@ -63,13 +98,14 @@ function Artists() {
   </div>;
 }
 
-function Photo({ src, alt, label, ratio = '1', tilt = 0, fit = 'cover', focus, radius }) {
+function Photo({ onView, src, alt, label, ratio = '1', tilt = 0, fit = 'contain', focus, radius }) {
   const [missing, setMissing] = React.useState(false);
   return (
     <figure className="photo-tile single-photo" style={{ aspectRatio: ratio, transform: `rotate(${tilt}deg)`, borderRadius: radius }}>
       {src && !missing
         ? <img src={src} alt={alt || ''} style={{ objectFit: fit, objectPosition: focus }} onError={() => setMissing(true)} />
         : <MediaPlaceholder label={alt} />}
+      {src && !missing && <button className="zoom-art" aria-label="Увеличить фото" onClick={() => onView({ items: [{src,label,alt}], index:0 })}>⛶</button>}
       {label && <figcaption>{label}</figcaption>}
     </figure>
   );
@@ -119,9 +155,16 @@ function renderBlock(block, options) {
     case 'artists':
       return <Artists />;
     case 'fan-list':
-      return <ol className="fan-list">{block.items.map((item, i) =>
-        <li key={i} style={{ '--i': i }}><b>{i+1}</b>{block.quotes ? '«' + item + '»' : item}</li>
-      )}</ol>;
+      return <ul className="fan-list">{block.items.filter(item => item.trim()).map((item, i) =>
+        <li key={i} style={{ '--i': i }}>{block.quotes ? '«' + item + '»' : item}</li>
+      )}</ul>;
+    case 'back-cover':
+      return <div className="back-cover">
+        <span>Итоги GO, да? · № 22</span>
+        <img src={block.src} alt="" />
+        <h1>Новый выпуск <em>в следующем году</em></h1>
+        <div className="barcode" aria-hidden="true">18 12 2004 · 2026</div>
+      </div>;
     case 'masthead':
       return <h1 className="masthead">Итоги <em>GO,</em> да?</h1>;
     case 'totem':
@@ -135,7 +178,7 @@ function renderBlock(block, options) {
         <li key={item.name}><img src={item.src} alt={'Стикер №' + (i+1)} /><b>#{i+1} · {item.count}×</b></li>
       )}</ol>;
     case 'photo':
-      return <Photo {...block} />;
+      return <Photo {...block} onView={options.onView} />;
     case 'eyebrow':
       return <p className="eyebrow">{block.text}</p>;
     case 'title':
@@ -170,15 +213,17 @@ function renderBlock(block, options) {
     case 'word-cloud':
       return (
         <div className="word-cloud">
-          {block.words.map((word, index) => (
-            <span className={`word word-${word.size || 'md'}`} style={{ '--chip': word.color, '--i': index, '--tilt': `${word.tilt || 0}deg` }} key={index}>
+          {block.words.filter(word => word.text.trim()).map((word, index) => (
+            <span className={`word word-${word.size || 'md'}`} style={{ '--i': index, '--chip': word.color, '--tilt': `${word.tilt || 0}deg` }} key={index}>
               {word.text}{word.count != null && <small> ×{word.count}</small>}
             </span>
           ))}
         </div>
       );
+    case 'photo-pile':
+      return <PhotoPile layoutRef={options.photoLayout} items={block.items} onView={options.onView} />;
     case 'photo-grid':
-      return <PhotoGrid items={block.items} />;
+      return <PhotoGrid items={block.items} onView={options.onView} />;
     case 'video-message':
       return <VideoMessage {...block} />;
     case 'match-game':

@@ -8,12 +8,6 @@ export const palette = {
   text: "#12101e",
   secondary: "#fa1749",
 };
-const tracks = [
-  [60, 67, 72, 76, 64, 71, 74, 67],
-  [57, 64, 69, 72, 60, 67, 76, 72],
-  [53, 60, 69, 72, 55, 62, 71, 74],
-  [60, 64, 67, 71, 57, 64, 72, 76],
-];
 const number = (n) => n.toLocaleString("ru-RU");
 const title = (text) => ({ type: "title", text });
 const caption = (text) => ({ type: "caption", text });
@@ -24,18 +18,76 @@ export const viewerPhrases = [
   "Я еду",
   "Выхожу",
   "Задержусь",
+  "Карамыр",
   "Кушать будешь?",
   "Кrrrrrонштадт",
   "На пампе",
+  "Айда",
 ];
 
 export const heroWords = [
-  "Надёжный",
-  "Смешной",
-  "Заботливый",
-  "Лёгкий на подъём",
-  "Свой",
+  "Исполнительный",
+  "Небритый",
+  "Дисциплинированный",
+  "Кайфовый",
+  "Чувашия",
+  "Целеустремлённый",
+  "Рассудительность",
+  "Отзывчивый",
+  "Эмпатичный",
+  "Вечное желание помочь при возможности",
+  "Энергичный",
+  "Стратег",
+  "Энергичность",
+  "Настойчивость",
+  "Внимательный и внимающий",
 ];
+
+// Снимки из public/media. Порядок задаёт начальную раскладку.
+export const memoryPhotos = [
+  { src: media("зима_в_лагере.png"), label: "Зима в лагере" },
+  { src: media("вожатые_лагерь.png"), label: "Вожатые" },
+  { src: media("канаш.png"), label: "Канаш" },
+  { src: media("архыз.png"), label: "Архыз" },
+  { src: media("отряд_лагерь.png"), label: "Наш отряд" },
+  { src: media("друзья_лагерь.png"), label: "Друзья в лагере" },
+  { src: media("Калязин.png"), label: "Калязин" },
+  { src: media("Калязин паук.png"), label: "Калязин паук" },
+  { src: media("питер.png"), label: "Питер" },
+  { src: media("эрмитаж.png"), label: "Эрмитаж" },
+  { src: media("ставрополь.png"), label: "Ставрополь" },
+  { src: media("парк Канаш.png"), label: "Парк в Канаше" },
+  { src: media("спортзал.png"), label: "Спортзал" },
+  { src: media("спортзал в сити.png"), label: "Спортзал в Сити" },
+  { src: media("школа21.png"), label: "Школа 21" },
+  { src: media("лагерь_интуиций.png"), label: "Лагерь интуиций" },
+  { src: media("хей зе полисмен.png"), label: "Хей, зе полисмен!" },
+  { src: media("переселение.png"), label: "Переселение" },
+  { src: media("усатый_сыщик.png"), label: "Усатый сыщик" },
+  { src: media("сибирское_здоровье.png"), label: "Сибирское здоровье" },
+  { src: media("музей.png"), label: "Музей" },
+  { src: media("сигма.png"), label: "Сигма" },
+  { src: media("выпускной.png"), label: "Выпускной" },
+];
+
+export const favoriteSpots = [
+  "Туалет",
+  "Офисы Яндекса",
+  "Спортзал",
+  "Университет",
+  "Массаж",
+  "Бассейн",
+];
+
+const cloud = (items) => ({
+  type: "word-cloud",
+  words: items.map((text, i) => ({
+    text,
+    size: ["lg", "md", "xl", "md", "lg", "sm"][i % 6],
+    tilt: [-5, 4, -2, 3, -4, 5][i % 6],
+    color: ["#ffda29", "#93fdfa", "#fff1dc", "#ff93b9", "#c7a8ff"][i % 5],
+  })),
+});
 
 const clips = Object.entries(
   import.meta.glob("../../public/media/video/*.{mp4,MP4}", {
@@ -57,19 +109,21 @@ const greetings = clips.map(({ src, from }, index) => ({
   id: "greeting-" + index,
   theme: "greeting",
   music: null,
-  blocks: [{ type: "video-message", src, from, index, total: clips.length }],
+  blocks: [{ type: "video-message", src, from }],
 }));
 
 export const stories = [
   {
     id: "cover",
     art: "заставка",
+    music: { src: media("all.mp3"), volume: 0.7, fade: 0.6, loop: true },
     label: "Выпуск 22, декабрь 2026",
     blocks: [{ type: "masthead" }],
   },
   {
     id: "words",
     art: "музей",
+    focus: "50% 40%",
     label: "Словарь героя",
     bubble: "Это что там?",
     blocks: [
@@ -81,6 +135,7 @@ export const stories = [
   {
     id: "pon",
     art: "сигма",
+    focus: "50% 56%",
     label: "Секретная способность",
     bubble: "П" + "о".repeat(stats.longestPon) + "н!",
     blocks: [
@@ -101,6 +156,7 @@ export const stories = [
   {
     id: "stickers",
     art: "спортзал",
+    extraArt: "спортзал в сити",
     label: "Вместо тысячи слов",
     bubble: "Лови ещё один!",
     blocks: [
@@ -118,6 +174,7 @@ export const stories = [
   {
     id: "phrases",
     art: "усатый_сыщик",
+    extraArt: "хей зе полисмен",
     label: "По мнению телезрителей",
     bubble: "Цитирую дословно!",
     blocks: [
@@ -128,9 +185,10 @@ export const stories = [
   {
     id: "traits",
     art: "друзья_лагерь",
+    extraArt: "парк Канаш",
     label: "Слово друзьям",
     bubble: "Это всё про тебя!",
-    blocks: [title("Топ слов о тебе"), { type: "fan-list", items: heroWords }],
+    blocks: [title("Топ слов о тебе"), cloud(heroWords)],
   },
   {
     id: "places",
@@ -140,6 +198,7 @@ export const stories = [
       {
         image: media("Калязин.png"),
         city: "Калязин",
+        focus: "50% 59%",
         places: [
           ["Калязин", "bell"],
           ["Ставрополь", "arch"],
@@ -151,6 +210,7 @@ export const stories = [
       {
         image: media("питер.png"),
         city: "Санкт-Петербург",
+        focus: "50% 38%",
         places: [
           ["Санкт-Петербург", "bridge"],
           ["Карелия", "pine"],
@@ -160,8 +220,9 @@ export const stories = [
         ],
       },
       {
-        image: media("ставрополь.png"),
-        city: "Ставрополь",
+        image: media("архыз.png"),
+        city: "Архыз",
+        focus: "50% 34%",
         tag: "На Кавказ!",
         places: [
           ["Кисловодск", "arch"],
@@ -175,24 +236,18 @@ export const stories = [
     blocks: [title("Топ мест"), { type: "places" }],
   },
   {
+    id: "spots",
+    art: "сибирское_здоровье",
+    extraArt: "переселение",
+    label: "Постоянный гость",
+    bubble: "А куда сегодня?",
+    blocks: [title("Топ посещаемых мест"), cloud(favoriteSpots)],
+  },
+  {
     id: "memories",
-    art: "зима_в_лагере",
-    label: "Кадры года",
-    bubble: "Вся команда в сборе!",
     blocks: [
-      title("Свои люди"),
-      {
-        type: "photo-grid",
-        items: [
-          {
-            src: media("зима_в_лагере.png"),
-            label: "Зима в лагере",
-            shape: "tall",
-          },
-          { src: media("вожатые_лагерь.png"), label: "Вожатые" },
-          { src: media("отряд_лагерь.png"), label: "Наш отряд" },
-        ],
-      },
+      title("Кадры года"),
+      { type: "photo-pile", items: memoryPhotos, effect: "none" },
     ],
   },
   {
@@ -207,6 +262,7 @@ export const stories = [
         {
           id: "artists",
           art: "лагерь_интуиций",
+          focus: "50% 38%",
           label: "Премьера",
           bubble: "Звук погромче!",
           blocks: [{ type: "artists" }],
@@ -216,7 +272,7 @@ export const stories = [
     : []),
   {
     id: "totem",
-    art: "Калязин",
+    art: "Калязин паук",
     label: "Лаборатория № 18",
     bubble: "Кажется, меня укусили…",
     blocks: [
@@ -227,20 +283,27 @@ export const stories = [
   {
     id: "finale",
     art: "выпускной",
+    gallery: ["выпускной", "Калязин", "Калязин паук", "вожатые_лагерь"].map(
+      (name) => memoryPhotos.find((item) => item.src === media(name + ".png")),
+    ),
     label: "Продолжение следует",
     bubble: "GO, да?",
     blocks: [
       title("С днём\nрождения,\nТёмчик!"),
       {
         type: "paragraph",
-        text: "Тебе 22! Пусть рядом всегда будут люди, которые на любое твоё «го?» отвечают «да!» ещё до того, как узнают план.",
+        text: "Тебе 22! Пусть рядом всегда будут люди, которые на любое твоё «го?» отвечают «да!» ещё до того, как узнают план :)",
       },
       caption("Обнимаем! Твои друзья ♥"),
     ],
   },
-].map((story, index) => ({
+  {
+    id: "back",
+    blocks: [{ type: "back-cover", src: media("паук.png") }],
+  },
+].map((story) => ({
   duration: 0,
-  music: { notes: tracks[index % tracks.length], fade: 0.8 },
   ...story,
+  extraImage: story.extraArt ? media(story.extraArt + ".png") : null,
   image: story.art ? media(story.art + ".png") : null,
 }));

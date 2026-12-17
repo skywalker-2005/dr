@@ -1,101 +1,117 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Короткий инструментальный луп для примера. Восемь нот, мягкое затухание и бас.
-function demoLoop(context, notes) {
-  const buffer = context.createBuffer(1, context.sampleRate * 4, context.sampleRate);
-  const samples = buffer.getChannelData(0);
-  notes.forEach((note, beat) => {
-    const frequency = 440 * 2 ** ((note - 69) / 12);
-    for (let i = 0; i < context.sampleRate * 2; i++) {
-      const t = i / context.sampleRate;
-      const phase = 2 * Math.PI * frequency * t;
-      const bell = Math.sin(phase) + .22 * Math.sin(phase * 2.003);
-      const bass = beat % 2 ? 0 : .8 * Math.sin(phase / 4);
-      const envelope = Math.min(1, t * 80) * Math.exp(-3.6 * t);
-      samples[(beat * samples.length / 8 + i) % samples.length] += .25 * envelope * (bell + bass);
-    }
-  });
-  return buffer;
+// Меняем громкость уже играющего трека без перезапуска и полной декодировки MP3.
+function fade(audio, target, seconds, onEnd) {
+  const initial = audio.volume;
+  const start = performance.now();
+  let frame;
+  function update(now) {
+    const t = seconds > 0 ? Math.min(1, Math.max(0, (now - start) / (seconds * 1000))) : 1;
+    audio.volume = initial + (target - initial) * t;
+    if (t < 1) frame = requestAnimationFrame(update);
+    else onEnd?.();
+  }
+  update(start);
+  return () => cancelAnimationFrame(frame);
 }
 
-async function loadTrack(context, music, signal) {
-  if (music.notes) return demoLoop(context, music.notes);
-  const response = await fetch(music.src, { signal });
-  if (!response.ok) throw new Error('Трек недоступен');
-  return context.decodeAudioData(await response.arrayBuffer());
-}
-
-export default function useMusic(story, playing) {
-  const context = useRef(null);
-  const [enabled, setEnabled] = useState(false);
+export default function useMusic(music, playing) {
+  const [enabled, setEnabled] = useState(true);
+  const [blocked, setBlocked] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const music = story.music;
+  const current = useRef(null);
+  const outgoing = useRef(null);
+  const retry = useRef(null);
+  const { src, start = 0, loop = true, volume = .7, fade: seconds = .8 } = music || {};
 
-  async function toggleSound() {
-    if (enabled && !failed) {
-      setEnabled(false);
+  useEffect(() => {
+    if (!src) return;
+    // Подхватываем звук, уже запущенный браузером до загрузки React.
+    const cover = document.getElementById('cover-music');
+    const preloaded = cover && cover.src === new URL(src, document.baseURI).href;
+    if (cover) {
+      cover.removeAttribute('autoplay');
+      cover.removeAttribute('id');
+      if (!preloaded) cover.pause();
+    }
+    const audio = preloaded ? cover : new Audio(src);
+    audio.loop = loop;
+    audio.volume = preloaded ? Math.max(0, Math.min(1, volume)) : .001;
+    if (start > 0) audio.currentTime = start;
+    current.current = audio;
+    setFailed(false);
+    setBlocked(false);
+    return () => {
+      current.current = null;
+      outgoing.current?.();
+      if (audio.paused) return;
+      const stop = () => {
+        audio.pause();
+        outgoing.current = null;
+      };
+      const cancel = fade(audio, 0, seconds, stop);
+      outgoing.current = () => { cancel(); stop(); };
+    };
+  }, [src, start, loop, seconds]);
+
+  useEffect(() => () => outgoing.current?.(), []);
+
+  useEffect(() => {
+    const audio = current.current;
+    if (!audio) return;
+    if (!enabled || !playing) {
+      outgoing.current?.();
+      audio.pause();
       return;
     }
-    try {
-      context.current ??= new AudioContext();
-      await context.current.resume();
-      setFailed(false);
-      if (enabled) setAttempt(value => value + 1);
-      setEnabled(true);
-    } catch {
-      setFailed(true);
+
+    let active = true;
+    let cancelFade;
+    const events = ['pointerdown', 'touchend', 'keydown', 'click'];
+    function stopListening() {
+      events.forEach(name => document.removeEventListener(name, unlock, true));
+    }
+    function unlock(event) {
+      if (event.target.closest?.('.sound-button') || !audio.paused) return;
+      play();
+    }
+    async function play() {
+      try {
+        await audio.play();
+        if (!active) return;
+        stopListening();
+        setBlocked(false);
+        setFailed(false);
+        cancelFade?.();
+        cancelFade = fade(audio, Math.max(0, Math.min(1, volume)), seconds);
+      } catch (error) {
+        if (!active || error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError') {
+          setBlocked(true);
+          events.forEach(name => document.addEventListener(name, unlock, true));
+        } else {
+          setFailed(true);
+        }
+      }
+    }
+    retry.current = play;
+    play();
+    return () => {
+      retry.current = null;
+      active = false;
+      cancelFade?.();
+      stopListening();
+    };
+  }, [enabled, playing, src, start, loop, volume, seconds]);
+
+  function toggleSound() {
+    if (blocked || failed) {
+      if (failed) current.current?.load();
+      retry.current?.();
+    } else {
+      setEnabled(value => !value);
     }
   }
 
-  useEffect(() => () => { context.current?.close(); }, []);
-  useEffect(() => {
-    setFailed(false);
-    if (!enabled || !music) return;
-    const ctx = context.current;
-    const controller = new AbortController();
-    const gain = ctx.createGain();
-    const source = ctx.createBufferSource();
-    const fade = Math.max(.01, music.fade ?? .8);
-    const volume = Math.max(0, Math.min(1, music.volume ?? .65));
-    let started;
-    let running = false;
-
-    loadTrack(ctx, music, controller.signal).then(buffer => {
-      if (controller.signal.aborted) return;
-      source.buffer = buffer;
-      source.loop = music.loop ?? true;
-      source.connect(gain).connect(ctx.destination);
-      started = ctx.currentTime;
-      gain.gain.setValueAtTime(0, started);
-      gain.gain.linearRampToValueAtTime(volume, started + fade);
-      source.start(started, Math.max(0, music.start ?? 0) % buffer.duration);
-      running = true;
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    return () => {
-      controller.abort();
-      if (!running) return;
-      if (ctx.state === 'suspended') {
-        source.stop();
-        source.disconnect();
-        return;
-      }
-      const now = ctx.currentTime;
-      const level = volume * Math.min(1, (now - started) / fade);
-      gain.gain.cancelScheduledValues(0);
-      gain.gain.setValueAtTime(level, now);
-      gain.gain.linearRampToValueAtTime(0, now + fade);
-      source.stop(now + fade);
-    };
-  }, [story, enabled, music, attempt]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (playing) context.current.resume().catch(() => setFailed(true));
-    else context.current.suspend();
-  }, [playing, enabled]);
-
-  return { enabled, failed, toggleSound };
+  return { enabled, failed, blocked, toggleSound };
 }

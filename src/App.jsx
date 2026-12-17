@@ -1,26 +1,56 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PhotoViewer } from './components/Photos.jsx';
 import StoryBlocks from './components/StoryBlocks.jsx';
 import useMusic from './useMusic.js';
 import { stories, palette } from './data/stories.js';
+
+function Panels({ story, groupIndex, onView }) {
+  const group = story.groups?.[groupIndex];
+  const photos = story.gallery ?? (group
+    ? story.groups.map(item => ({ src: item.image, label: item.city }))
+    : [{ src: story.image, label: story.art.replaceAll('_', ' ') }]);
+  if (story.extraImage) photos.push({ src: story.extraImage, label: story.extraArt });
+  return (
+    <div className="panels" style={{ '--focus': group?.focus || story.focus }}>
+      <div className="panel-label">
+        {story.id === 'cover' && <span className="spider-seal" aria-label="Эмблема паука" role="img"
+          style={{backgroundImage: `url("${story.image}")`}} />}
+        {story.label}
+      </div>
+      <div className={`frames ${story.extraImage ? 'pair' : ''}`}>
+        {(group ? [groupIndex] : photos.map((_, i) => i)).map(index =>
+          <button key={photos[index].src} className="frame" aria-label={`Увеличить фото — ${photos[index].label}`}
+            onClick={() => onView({ items: photos, index })}>
+            <img src={photos[index].src} alt={photos[index].label} />
+          </button>
+        )}
+      </div>
+      {(story.bubble || group) && <p className="panel-line">{group?.tag || group?.city || story.bubble}</p>}
+    </div>
+  );
+}
 
 export default function App() {
   const [opening, setOpening] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [viewer, setViewer] = useState(null);
   const [turn, setTurn] = useState(null);
   const spread = useRef(null);
+  const photoLayout = useRef(null);
   const touchStart = useRef(null);
   const story = stories[activeIndex];
   const theme = story.theme || story.id;
   const [groupIndex, setGroupIndex] = useState(0);
-  const group = story.groups?.[groupIndex];
   const colors = { ...palette, ...story.colors };
   const [direction, setDirection] = useState(1);
   const [visible, setVisible] = useState(!document.hidden);
   const [videoPlaying, setVideoPlaying] = useState(false);
-  const playing = isPlaying && visible && !videoPlaying;
-  const { enabled, failed, toggleSound } = useMusic(story, playing);
+  const playing = isPlaying && visible && !videoPlaying && !viewer;
+  const [music, setMusic] = useState(stories[0].music);
+  const playMusic = isPlaying && visible && !videoPlaying && theme !== 'greeting' && story.music !== null;
+  const { enabled, blocked, failed, toggleSound } = useMusic(music, playMusic);
 
   useEffect(() => {
     const update = () => setVisible(!document.hidden);
@@ -52,6 +82,7 @@ export default function App() {
     setDirection(index < activeIndex ? -1 : 1);
     setVideoPlaying(false);
     setGroupIndex(0);
+    if (stories[index].music) setMusic(stories[index].music);
     setActiveIndex(index);
     setElapsed(0);
     setIsPlaying(true);
@@ -74,7 +105,7 @@ export default function App() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.target.closest('input, textarea, video, [contenteditable="true"]')) return;
+      if (event.target.closest('dialog, input, textarea, video, [contenteditable="true"]')) return;
       if (event.key === ' ' && event.target.closest('button, a')) return;
       if (event.key === 'ArrowRight' || event.key === ' ') {
         event.preventDefault();
@@ -91,7 +122,7 @@ export default function App() {
 
   function handleTouchStart(event) {
     touchStart.current = null;
-    if (event.target.closest('video, button, a, input, textarea')) return;
+    if (event.target.closest('.pile, video, button:not(.frame), a, input, textarea')) return;
     touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
   }
 
@@ -106,7 +137,7 @@ export default function App() {
   }
 
   function handleStoryClick(event) {
-    if (event.target.closest('.match-game, .places, button, a, video, input, textarea')) return;
+    if (event.target.closest('.match-game, .pile, .places, button, a, video, input, textarea')) return;
     const midpoint = event.currentTarget.getBoundingClientRect().left + event.currentTarget.clientWidth / 2;
     if (activeIndex === 0) next();
     else event.clientX < midpoint ? previous() : next();
@@ -120,9 +151,9 @@ export default function App() {
       <header className="topbar">
         <button className="brand" onClick={() => goTo(0)}>Итоги <b>GO,</b> да?</button>
         {theme !== 'greeting' && <div className="tools">
-          <button className="sound-button" onClick={toggleSound} aria-pressed={enabled && !failed}>
+          <button className="sound-button" onClick={toggleSound} aria-pressed={enabled && !blocked && !failed}>
             <span className="equalizer" aria-hidden="true"><i/><i/><i/><i/></span>
-            {failed ? 'Повторить' : enabled ? 'Звук вкл' : 'Звук выкл'}
+            {failed ? 'Повторить' : blocked ? 'Включить звук' : enabled ? 'Звук вкл' : 'Звук выкл'}
           </button>
           <button className="play-toggle" onClick={() => setIsPlaying(!isPlaying)} aria-label={isPlaying ? 'Пауза' : 'Продолжить'}>
             {isPlaying ? 'Ⅱ' : '▶'}
@@ -134,18 +165,11 @@ export default function App() {
         aria-label={`Страница ${activeIndex+1} из ${stories.length}`}
         onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onClick={handleStoryClick}>
         <div ref={spread} className={`spread theme-${theme}`} key={story.id}>
-          {story.image && <div className="illustration">
-            <img key={groupIndex} src={group?.image || story.image} alt={group?.city || story.art.replaceAll('_',' ')} />
-            {group && <span className="location-tag">{group.tag || group.city}</span>}
-            <span className="issue">{story.label}</span>
-            {activeIndex === 0 && <span className="spider-seal" aria-label="Эмблема паука" role="img"
-              style={{backgroundImage: `url("${story.image}")`}} />}
-            {story.bubble && <div className="bubble">{story.bubble}</div>}
-          </div>}
+          {story.image && <Panels story={story} groupIndex={groupIndex} onView={setViewer} />}
           <div className="story-content"
             onPlay={() => setVideoPlaying(true)}
             onPause={event => setVideoPlaying([...event.currentTarget.querySelectorAll('video')].some(video => !video.paused))}>
-            <StoryBlocks blocks={story.blocks} groups={story.groups} groupIndex={groupIndex} onGroup={setGroupIndex} />
+            <StoryBlocks photoLayout={photoLayout} blocks={story.blocks} onView={setViewer} groups={story.groups} groupIndex={groupIndex} onGroup={setGroupIndex} />
             {theme === 'artists' && <button className="action" onClick={next}>Узнать →</button>}
             {activeIndex === 0 && <button className="action" onClick={next}>Открыть комикс →</button>}
             {activeIndex === stories.length-1 && <button className="action" onClick={() => goTo(0)}>С начала ↻</button>}
@@ -182,6 +206,7 @@ export default function App() {
         <span>{String(activeIndex+1).padStart(2,'0')} / {stories.length}</span>
         <button disabled={activeIndex===stories.length-1} onClick={next} aria-label="Вперёд">→</button>
       </footer>
+      {viewer && <PhotoViewer {...viewer} onClose={() => setViewer(null)} />}
     </main>
   );
 }
