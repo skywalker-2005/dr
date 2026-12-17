@@ -1,40 +1,77 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import StoryBlocks from './components/StoryBlocks.jsx';
-import { stories } from './data/stories.js';
+import useMusic from './useMusic.js';
+import { stories, palette } from './data/stories.js';
 
 export default function App() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [turn, setTurn] = useState(null);
+  const spread = useRef(null);
   const touchStart = useRef(null);
   const story = stories[activeIndex];
+  const [groupIndex, setGroupIndex] = useState(0);
+  const group = story.groups?.[groupIndex];
+  const colors = { ...palette, ...story.colors };
+  const [direction, setDirection] = useState(1);
+  const [visible, setVisible] = useState(!document.hidden);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const playing = isPlaying && visible && !videoPlaying;
+  const { enabled, failed, toggleSound } = useMusic(story, playing);
+
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+
+  useEffect(() => {
+    if (activeIndex + 1 >= stories.length || navigator.connection?.saveData) return;
+    const nextImage = new Image();
+    nextImage.fetchPriority = 'low';
+    nextImage.src = stories[activeIndex + 1].image;
+  }, [activeIndex]);
+
   const duration = story.duration || 0;
   const progress = duration ? Math.min((elapsed / duration) * 100, 100) : 0;
 
   const goTo = useCallback((index) => {
-    setActiveIndex(Math.max(0, Math.min(stories.length - 1, index)));
+    if (index < 0 || index >= stories.length || index === activeIndex) return;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Снимок сохраняет выбранные пары и позицию прокрутки на уходящей странице.
+      const page = spread.current.cloneNode(true);
+      const scroll = spread.current.querySelector('.story-content').scrollTop;
+      page.inert = true;
+      setTurn({ page, scroll, id: activeIndex });
+    }
+    setDirection(index < activeIndex ? -1 : 1);
+    setVideoPlaying(false);
+    setGroupIndex(0);
+    setActiveIndex(index);
     setElapsed(0);
     setIsPlaying(true);
-  }, []);
+  }, [activeIndex]);
 
   const next = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const previous = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
 
   useEffect(() => {
-    if (!isPlaying || !duration) return undefined;
+    if (!playing || !duration) return undefined;
     const interval = window.setInterval(() => {
       setElapsed((time) => Math.min(time + 0.1, duration));
     }, 100);
     return () => window.clearInterval(interval);
-  }, [duration, isPlaying]);
+  }, [duration, playing, activeIndex]);
 
   useEffect(() => {
-    if (duration && elapsed >= duration) goTo(activeIndex + 1);
+    if (duration && elapsed >= duration && activeIndex < stories.length - 1) goTo(activeIndex + 1);
   }, [activeIndex, duration, elapsed, goTo]);
 
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.target instanceof HTMLElement && event.target.closest('button, a, input, textarea, video, [contenteditable="true"]')) return;
+      if (event.target.closest('input, textarea, video, [contenteditable="true"]')) return;
+      if (event.key === ' ' && event.target.closest('button, a')) return;
       if (event.key === 'ArrowRight' || event.key === ' ') {
         event.preventDefault();
         next();
@@ -49,6 +86,8 @@ export default function App() {
   }, [next, previous]);
 
   function handleTouchStart(event) {
+    touchStart.current = null;
+    if (event.target.closest('video, button, a, input, textarea')) return;
     touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
   }
 
@@ -63,69 +102,68 @@ export default function App() {
   }
 
   function handleStoryClick(event) {
-    if (event.target.closest('.match-game, button, a, video, input, textarea')) return;
+    if (event.target.closest('.match-game, .places, button, a, video, input, textarea')) return;
     const midpoint = event.currentTarget.getBoundingClientRect().left + event.currentTarget.clientWidth / 2;
-    event.clientX < midpoint ? previous() : next();
+    if (activeIndex === 0) next();
+    else event.clientX < midpoint ? previous() : next();
   }
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell scene-${story.id}`} style={{
+      '--page': colors.page, '--paper': colors.text, '--lime': colors.accent,
+      '--pink': colors.secondary, '--direction': direction,
+    }}>
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Начать сначала" onClick={(event) => { event.preventDefault(); goTo(0); }}>
-          <span className="brand-mark">♪</span> AFTERGLOW <span className="brand-dot">/</span> RECAP
-        </a>
-        <div className="topbar-right">
-          <span className="edition-label">BIRTHDAY EDITION</span>
-          <button type="button" className="sound-button" onClick={() => setIsPlaying((playing) => !playing)} aria-label={isPlaying ? 'Пауза' : 'Продолжить'}>
-            <span>{isPlaying ? 'Ⅱ' : '▶'}</span>
+        <button className="brand" onClick={() => goTo(0)}>Итоги <b>GO,</b> да?</button>
+        <div className="tools">
+          <button className="sound-button" onClick={toggleSound} aria-pressed={enabled && !failed}>
+            <span className="equalizer" aria-hidden="true"><i/><i/><i/><i/></span>
+            {failed ? 'Повторить' : enabled ? 'Звук вкл' : 'Звук выкл'}
+          </button>
+          <button className="play-toggle" onClick={() => setIsPlaying(!isPlaying)} aria-label={isPlaying ? 'Пауза' : 'Продолжить'}>
+            {isPlaying ? 'Ⅱ' : '▶'}
           </button>
         </div>
       </header>
-
-      <section
-        className={`story-card theme-${story.theme}`}
-        aria-label={`История ${activeIndex + 1} из ${stories.length}`}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onClick={handleStoryClick}
-      >
-        <div className="ambient ambient-one" />
-        <div className="ambient ambient-two" />
-        <div className="progress-row" aria-label="Прогресс историй">
-          {stories.map((item, index) => (
-            <button type="button" className="progress-segment" key={item.id} aria-label={`Перейти к истории ${index + 1}`} onClick={() => goTo(index)}>
-              <span className="progress-track">
-                <span
-                  className={`progress-fill ${index < activeIndex ? 'is-complete' : ''}`}
-                  style={{ width: index < activeIndex ? '100%' : index === activeIndex ? `${progress}%` : '0%' }}
-                />
-              </span>
-            </button>
-          ))}
+      <section className={`book ${direction > 0 ? 'forward' : 'backward'}`}
+        style={{ '--sheet': colors.background }}
+        aria-label={`Страница ${activeIndex+1} из ${stories.length}`}
+        onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onClick={handleStoryClick}>
+        <div ref={spread} className={`spread theme-${story.id}`} key={story.id}>
+          <div className="illustration">
+            <img key={groupIndex} src={group?.image || story.image} alt={group?.city || story.art.replaceAll('_',' ')} />
+            {group && <span className="location-tag">{group.tag || group.city}</span>}
+            <span className="issue">{story.label}</span>
+            {story.bubble && <div className="bubble">{story.bubble}</div>}
+          </div>
+          <div className="story-content"
+            onPlay={() => setVideoPlaying(true)}
+            onPause={event => setVideoPlaying([...event.currentTarget.querySelectorAll('video')].some(video => !video.paused))}>
+            <StoryBlocks blocks={story.blocks} groups={story.groups} groupIndex={groupIndex} onGroup={setGroupIndex} />
+            {activeIndex === 0 && <button className="action" onClick={next}>Открыть комикс →</button>}
+            {activeIndex === stories.length-1 && <button className="action" onClick={() => goTo(0)}>С начала ↻</button>}
+          </div>
         </div>
-
-        <div className="story-index">{String(activeIndex + 1).padStart(2, '0')} <span>/</span> {String(stories.length).padStart(2, '0')}</div>
-
-        <div className="story-content">
-          <StoryBlocks blocks={story.blocks} storyKey={story.id} />
-        </div>
-
-        <div className="story-footer">
-          <span>ПРОКРУТИ ВПЕЧАТЛЕНИЯ</span>
-          <button type="button" className={`play-toggle ${isPlaying ? 'playing' : ''}`} onClick={() => setIsPlaying((playing) => !playing)} aria-label={isPlaying ? 'Поставить на паузу' : 'Продолжить просмотр'}>
-            {isPlaying ? 'Ⅱ' : '▶'}
-          </button>
-          <span>{duration ? `${Math.max(0, Math.ceil(duration - elapsed))} СЕК` : 'ТВОЙ ТЕМП'}</span>
-        </div>
+        {turn && <div key={turn.id} className="leaf" aria-hidden="true" onAnimationEnd={() => setTurn(null)}>
+          <div className="leaf-front" ref={node => {
+            if (!node || node.firstChild) return;
+            node.append(turn.page);
+            turn.page.querySelector('.story-content').scrollTop = turn.scroll;
+          }} />
+        </div>}
       </section>
-
-      <footer className="page-footer">
-        <span>СОБРАНО ИЗ ВОСПОМИНАНИЙ</span>
-        <span className="footer-heart">✳</span>
-        <span>И НЕМНОГО МАГИИ</span>
+      <footer className="controls">
+        <button disabled={!activeIndex} onClick={previous} aria-label="Назад">←</button>
+        <div className="progress-row">
+          {stories.map((item,index) => <button key={item.id} className="progress-segment"
+            aria-label={`Страница ${index+1}`} aria-current={activeIndex === index ? 'page' : undefined}
+            onClick={() => goTo(index)}>
+            <span style={{width: index===activeIndex && duration ? progress+'%' : '100%'}} />
+          </button>)}
+        </div>
+        <span>{String(activeIndex+1).padStart(2,'0')} / {stories.length}</span>
+        <button disabled={activeIndex===stories.length-1} onClick={next} aria-label="Вперёд">→</button>
       </footer>
-      <span className="side-note side-note-left">A YEAR IN YOUR ORBIT</span>
-      <span className="side-note side-note-right">EST. WITH LOVE · 2026</span>
     </main>
   );
 }

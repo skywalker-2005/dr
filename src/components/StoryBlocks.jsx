@@ -1,9 +1,10 @@
+import Places from './Places.jsx';
 import React from 'react';
 import MatchGame from './MatchGame.jsx';
 
-function MediaPlaceholder({ label = 'Твоё фото', emoji = '✳', className = '' }) {
+function MediaPlaceholder({ label = 'Твоё фото', emoji = '✳', className = '', hidden = false }) {
   return (
-    <div className={`media-placeholder ${className}`} aria-label={label}>
+    <div className={`media-placeholder ${className}`} aria-label={label} hidden={hidden}>
       <span className="placeholder-spark" aria-hidden="true">{emoji}</span>
       <span>{label}</span>
     </div>
@@ -14,16 +15,18 @@ function PhotoGrid({ items }) {
   return (
     <div className="photo-grid">
       {items.map((item, index) => (
-        <figure className={`photo-tile photo-${item.shape || 'square'}`} key={`${item.src}-${index}`}>
-          <img
-            src={item.src}
-            alt={item.alt || ''}
-            onError={(event) => {
-              event.currentTarget.hidden = true;
-              event.currentTarget.nextElementSibling.hidden = false;
-            }}
-          />
-          <MediaPlaceholder label="Твоё фото" className="photo-fallback" />
+        <figure className={`photo-tile photo-${item.shape || 'square'}`} key={`${item.src || item.label}-${index}`}>
+          {item.src && (
+            <img
+              src={item.src}
+              alt={item.alt || ''}
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+                event.currentTarget.nextElementSibling.hidden = false;
+              }}
+            />
+          )}
+          <MediaPlaceholder label="Твоё фото" className="photo-fallback" hidden={Boolean(item.src)} />
           <figcaption>{item.label}</figcaption>
         </figure>
       ))}
@@ -34,7 +37,7 @@ function PhotoGrid({ items }) {
 function VideoMessage({ src, poster, from }) {
   const [unavailable, setUnavailable] = React.useState(false);
 
-  if (unavailable) {
+  if (!src || unavailable) {
     return (
       <div className="video-card">
         <MediaPlaceholder label="Видео-поздравление" emoji="▶" className="video-fallback" />
@@ -45,7 +48,7 @@ function VideoMessage({ src, poster, from }) {
 
   return (
     <div className="video-card">
-      <video controls playsInline preload="metadata" poster={poster} onError={() => setUnavailable(true)}>
+      <video controls playsInline preload="metadata" poster={poster || undefined} onError={() => setUnavailable(true)}>
         <source src={src} type="video/mp4" />
         Ваш браузер не поддерживает видео.
       </video>
@@ -54,62 +57,136 @@ function VideoMessage({ src, poster, from }) {
   );
 }
 
-export default function StoryBlocks({ blocks, storyKey }) {
+function Photo({ src, alt, label, ratio = '1', tilt = 0, fit = 'cover', focus, radius }) {
+  const [missing, setMissing] = React.useState(false);
   return (
-    <div className="story-blocks" key={storyKey}>
+    <figure className="photo-tile single-photo" style={{ aspectRatio: ratio, transform: `rotate(${tilt}deg)`, borderRadius: radius }}>
+      {src && !missing
+        ? <img src={src} alt={alt || ''} style={{ objectFit: fit, objectPosition: focus }} onError={() => setMissing(true)} />
+        : <MediaPlaceholder label={alt} />}
+      {label && <figcaption>{label}</figcaption>}
+    </figure>
+  );
+}
+
+function Totem({ date, src }) {
+  const [progress, setProgress] = React.useState(0);
+  const [ready, setReady] = React.useState(false);
+  const [run, setRun] = React.useState(0);
+  React.useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setProgress(100);
+      return;
+    }
+    const start = performance.now();
+    const timer = setInterval(() => {
+      const value = Math.min(100, Math.floor((performance.now() - start) / 38));
+      setProgress(value);
+      if (value === 100) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [run]);
+  const done = ready && progress === 100;
+  const stage = ['Читаем дату рождения', 'Плетём паутину', 'Ищем созвездие', 'Проявляем тотем'][Math.min(3, Math.floor(progress / 25))];
+  return (
+    <div className={done ? 'totem done' : 'totem'}>
+      <b>Код рождения · {date}</b>
+      <div className="scanner">
+        <div className="orbit" />
+        <img src={src} onLoad={() => setReady(true)} alt="Тотемный паук со знаком Стрельца" />
+        {!done && <strong>{Math.min(99,progress)}%</strong>}
+      </div>
+      <div role="status">{done ? 'Паук-Стрелец!' : stage + '…'}</div>
+      {done && <button onClick={() => { setProgress(0); setRun(run + 1); }}>Ещё раз ↻</button>}
+    </div>
+  );
+}
+
+function Ranking({ items }) {
+  return <ol className="ranking">{items.map(([word,count],i) =>
+    <li key={word} style={{ '--i': i }}><small>#{i+1}</small>{word}<b>{count.toLocaleString('ru-RU')}</b></li>
+  )}</ol>;
+}
+
+function renderBlock(block, options) {
+  switch (block.type) {
+    case 'masthead':
+      return <h1 className="masthead">Итоги <em>GO,</em> да?</h1>;
+    case 'totem':
+      return <Totem {...block} />;
+    case 'places':
+      return <Places {...options} />;
+    case 'ranking':
+      return <Ranking {...block} />;
+    case 'stickers':
+      return <ol className="stickers">{block.items.map((item,i) =>
+        <li key={item.name}><img src={item.src} alt={'Стикер №' + (i+1)} /><b>#{i+1} · {item.count}×</b></li>
+      )}</ol>;
+    case 'photo':
+      return <Photo {...block} />;
+    case 'eyebrow':
+      return <p className="eyebrow">{block.text}</p>;
+    case 'title':
+      return (
+        <div className="title-block">
+          <h1>{block.text.split('\n').map((line, lineIndex) => <span key={lineIndex}>{line}</span>)}</h1>
+          {block.accent && <p className="title-accent">{block.accent}</p>}
+        </div>
+      );
+    case 'caption':
+      return <p className="story-caption">{block.text}</p>;
+    case 'paragraph':
+      return <p className="story-paragraph">{block.text}</p>;
+    case 'cover-art':
+      return (
+        <div className={`cover-art ${block.emoji === '♥' ? 'cover-art-heart' : ''}`}>
+          <span>{block.emoji}</span>
+          <small>{block.label}</small>
+        </div>
+      );
+    case 'stat-grid':
+      return (
+        <div className="stat-grid">
+          {block.items.map((item) => (
+            <article className={`stat-card tone-${item.tone || 'lime'}`} key={item.label}>
+              <strong>{item.value}<small>{item.unit}</small></strong>
+              <span>{item.label}</span>
+            </article>
+          ))}
+        </div>
+      );
+    case 'word-cloud':
+      return (
+        <div className="word-cloud">
+          {block.words.map((word, index) => (
+            <span className={`word word-${word.size || 'md'}`} style={{ '--chip': word.color, '--i': index, '--tilt': `${word.tilt || 0}deg` }} key={index}>
+              {word.text}{word.count != null && <small> ×{word.count}</small>}
+            </span>
+          ))}
+        </div>
+      );
+    case 'photo-grid':
+      return <PhotoGrid items={block.items} />;
+    case 'video-message':
+      return <VideoMessage {...block} />;
+    case 'match-game':
+      return <MatchGame pairs={block.pairs} />;
+    default:
+      return null;
+  }
+}
+
+export default function StoryBlocks({ blocks, ...options }) {
+  return (
+    <div className="story-blocks">
       {blocks.map((block, index) => {
-        const key = `${storyKey}-${block.type}-${index}`;
-        switch (block.type) {
-          case 'eyebrow':
-            return <p className="eyebrow" key={key}>{block.text}</p>;
-          case 'title':
-            return (
-              <div className="title-block" key={key}>
-                <h1>{block.text.split('\n').map((line, lineIndex) => <span key={lineIndex}>{line}</span>)}</h1>
-                {block.accent && <p className="title-accent">{block.accent}</p>}
-              </div>
-            );
-          case 'caption':
-            return <p className="story-caption" key={key}>{block.text}</p>;
-          case 'paragraph':
-            return <p className="story-paragraph" key={key}>{block.text}</p>;
-          case 'cover-art':
-            return (
-              <div className={`cover-art ${block.emoji === '♥' ? 'cover-art-heart' : ''}`} key={key}>
-                <span>{block.emoji}</span>
-                <small>{block.label}</small>
-              </div>
-            );
-          case 'stat-grid':
-            return (
-              <div className="stat-grid" key={key}>
-                {block.items.map((item) => (
-                  <article className={`stat-card tone-${item.tone || 'lime'}`} key={item.label}>
-                    <strong>{item.value}<small>{item.unit}</small></strong>
-                    <span>{item.label}</span>
-                  </article>
-                ))}
-              </div>
-            );
-          case 'word-cloud':
-            return (
-              <div className="word-cloud" key={key}>
-                {block.words.map((word) => (
-                  <span className={`word word-${word.size || 'md'}`} style={{ '--tilt': `${word.tilt || 0}deg` }} key={word.text}>
-                    {word.text}
-                  </span>
-                ))}
-              </div>
-            );
-          case 'photo-grid':
-            return <PhotoGrid items={block.items} key={key} />;
-          case 'video-message':
-            return <VideoMessage {...block} key={key} />;
-          case 'match-game':
-            return <MatchGame pairs={block.pairs} key={key} />;
-          default:
-            return null;
-        }
+        const { position, width, align, color, effect = 'rise', delay = index * 85 } = block;
+        return (
+          <div key={index} className={`block ${color ? 'has-color' : ''} block-${block.type} effect-${effect} ${position ? 'overlay' : ''}`}
+            style={{ width, alignSelf: align, color, '--delay': `${delay}ms`, ...position }}>
+            {renderBlock(block, options)}
+          </div>
+        );
       })}
     </div>
   );

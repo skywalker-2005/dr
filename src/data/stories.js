@@ -1,183 +1,86 @@
-// Здесь собраны все истории. Меняй текст, цифры и пути к своим файлам.
-// duration — время показа в секундах; 0 отключает автоперелистывание.
+import { pairs } from './drawings.js';
+import stats from './recap.json';
+
+const media = file => import.meta.env.BASE_URL + 'media/' + file;
+export const palette = { page: '#100e19', accent: '#ffdb26', text: '#12101e', secondary: '#fa1749' };
+const tracks = [
+  [60,67,72,76,64,71,74,67], [57,64,69,72,60,67,76,72],
+  [53,60,69,72,55,62,71,74], [60,64,67,71,57,64,72,76],
+];
+const number = n => n.toLocaleString('ru-RU');
+const title = text => ({ type: 'title', text });
+const caption = text => ({ type: 'caption', text });
+const ranking = items => ({ type: 'ranking', items });
+
 export const stories = [
   {
-    id: "cover",
-    duration: 8,
-    theme: "cover",
+    id: 'cover', art: 'заставка', label: 'Спецвыпуск № 22',
+    blocks: [{ type: 'masthead' }],
+  },
+  {
+    id: 'words', art: 'музей', label: 'Словарь героя', bubble: 'Это что там?',
+    blocks: [title('Топ слов'), ranking(stats.words), caption('Слова от трёх букв. Пересланные сообщения пропустили.')],
+  },
+  {
+    id: 'pon', art: 'сигма', label: 'Секретная способность', bubble: 'П' + 'о'.repeat(stats.longestPon) + 'н!',
     blocks: [
-      { type: "eyebrow", text: "ТВОЙ ГОД В ЗВУКЕ" },
-      {
-        type: "title",
-        text: "Это был\nтвой год.",
-        accent: "И он звучал громко.",
-      },
-      { type: "cover-art", emoji: "✳", label: "SPECIAL EDITION" },
-      { type: "caption", text: "Листай — дальше самое интересное" },
+      title('Килопон!'),
+      { type: 'paragraph', text: 'За год ты написал «пон» ' + number(stats.pon) + ' раза. Вот твоя тройка лидеров.' },
+      ranking(stats.variants),
+      caption('Рекорд растяжки — ' + stats.longestPon + ' букв «о» в одном «пон».'),
     ],
   },
   {
-    id: "numbers",
-    duration: 9,
-    theme: "numbers",
-    blocks: [
-      { type: "eyebrow", text: "01 / ЦИФРЫ НЕ ВРУТ" },
-      { type: "title", text: "Год, который\nбыл на твоей волне" },
-      {
-        type: "stat-grid",
-        items: [
-          {
-            value: "12",
-            unit: "месяцев",
-            label: "в главной роли",
-            tone: "lime",
-          },
-          {
-            value: "148",
-            unit: "встреч",
-            label: "которые стали историями",
-            tone: "pink",
-          },
-          {
-            value: "∞",
-            unit: "поводов",
-            label: "собраться вместе",
-            tone: "violet",
-          },
-          {
-            value: "1",
-            unit: "ты",
-            label: "и это лучший хит года",
-            tone: "orange",
-          },
-        ],
-      },
-      { type: "caption", text: "Цифры примерные. Любовь — настоящая." },
-    ],
+    id: 'stickers', art: 'спортзал', label: 'Вместо тысячи слов', bubble: 'Лови ещё один!',
+    blocks: [title('Топ стикеров'), { type: 'stickers', items: stats.stickers.map(s => ({ ...s, src: media('top/' + s.name) })) },
+      caption('Пять любимчиков из ' + stats.sent + ' отправленных стикеров.')],
   },
   {
-    id: "words",
-    duration: 9,
-    theme: "words",
-    blocks: [
-      { type: "eyebrow", text: "02 / СЛОВАРНЫЙ ЗАПАС" },
-      { type: "title", text: "Топ слов\nэтого года" },
+    id: 'places', art: 'Калязин', label: 'География года',
+    groups: [
       {
-        type: "word-cloud",
-        words: [
-          { text: "ну давай", size: "xl", tilt: -5 },
-          { text: "легендарно", size: "md", tilt: 3 },
-          { text: "я на минутку", size: "sm", tilt: -2 },
-          { text: "закажем?", size: "lg", tilt: 4 },
-          { text: "ахахах", size: "md", tilt: -4 },
-          { text: "я еду", size: "sm", tilt: 2 },
-          { text: "уже bbbду", size: "md", tilt: 1 },
-        ],
+        image: media('Калязин.png'), city: 'Калязин',
+        places: [['Калязин', 'bell'], ['Ставрополь', 'arch'], ['Канаш', 'train'],
+          ['Казань', 'mosque'], ['Москва', 'tower']],
       },
-      { type: "caption", text: "Распознано по воспоминаниям друзей 🤝" },
+      {
+        image: media('питер.png'), city: 'Санкт-Петербург',
+        places: [['Санкт-Петербург', 'bridge'], ['Карелия', 'pine'], ['Чебоксары', 'bay'],
+          ['Проня', 'river'], ['Рязань', 'bell']],
+      },
+      {
+        image: media('ставрополь.png'), city: 'Ставрополь', tag: 'На Кавказ!',
+        places: [['Кисловодск', 'arch'], ['Ессентуки', 'spring'], ['Пятигорск', 'mountains'],
+          ['Архыз', 'peak'], ['Минеральные Воды', 'plane']],
+      },
     ],
+    blocks: [title('Топ мест'), { type: 'places' }],
   },
   {
-    id: "memories",
-    duration: 10,
-    theme: "memories",
-    blocks: [
-      { type: "eyebrow", text: "03 / КАДРЫ, КОТОРЫЕ ОСТАНУТСЯ" },
-      { type: "title", text: "Моменты\nна повторе" },
-      {
-        type: "photo-grid",
-        items: [
-          {
-            src: "/media/moment-01.jpg",
-            alt: "Фото с друзьями",
-            label: "тот самый вечер",
-            shape: "tall",
-          },
-          {
-            src: "/media/moment-02.jpg",
-            alt: "Фото с поездки",
-            label: "куда глаза глядят",
-            shape: "wide",
-          },
-          {
-            src: "/media/moment-03.jpg",
-            alt: "Смешной момент",
-            label: "без контекста",
-            shape: "square",
-          },
-        ],
-      },
-      { type: "caption", text: "Замени заглушки на ваши фотографии" },
-    ],
+    id: 'memories', art: 'друзья_лагерь', label: 'Кадры года', bubble: 'Вся команда в сборе!',
+    blocks: [title('Свои люди'), { type: 'photo-grid', items: [
+      { src: media('зима_в_лагере.png'), label: 'Зима в лагере', shape: 'tall' },
+      { src: media('вожатые_лагерь.png'), label: 'Вожатые' },
+      { src: media('отряд_лагерь.png'), label: 'Наш отряд' },
+    ] }],
   },
   {
-    id: "match-game",
-    duration: 0,
-    theme: "game",
-    blocks: [
-      { type: "eyebrow", text: "04 / МИНИ-ИГРА" },
-      { type: "title", text: "Узнаешь,\nкто это снял?" },
-      {
-        type: "match-game",
-        pairs: [
-          { image: "/media/quiz-01.jpg", alt: "Фото 1", person: "Маша" },
-          { image: "/media/quiz-02.jpg", alt: "Фото 2", person: "Даня" },
-          { image: "/media/quiz-03.jpg", alt: "Фото 3", person: "Лиза" },
-        ],
-      },
-      { type: "caption", text: "Сначала выбери фото, потом автора" },
-    ],
+    id: 'game', art: 'школа21', label: 'Мини-игра', bubble: 'Угадай автора!',
+    blocks: [title('Кто рисовал?'), { type: 'match-game', pairs }],
   },
   {
-    id: "video",
-    duration: 0,
-    theme: "video",
-    blocks: [
-      { type: "eyebrow", text: "05 / ПЕРЕДАЧА ИЗ ТЁПЛЫХ РУК" },
-      { type: "title", text: "У тебя\nесть кое-что" },
-      {
-        type: "video-message",
-        src: "/media/greeting.mp4",
-        poster: "/media/greeting-cover.jpg",
-        from: "Твои любимые люди",
-      },
-      { type: "caption", text: "Тут будет видео-поздравление 🎬" },
-    ],
+    id: 'totem', art: 'Калязин', label: 'Лаборатория № 18', bubble: 'Кажется, меня укусили…',
+    blocks: [title('Твой тотем'), { type: 'totem', date: '18.12.2004', src: media('паук.png') }],
   },
   {
-    id: "custo,",
-    duration: 0,
-    theme: "custim",
-    blocks: [
-      { type: "eyebrow", text: "И ЕЩЁ ОДИН ТРЕК НА БИС" },
-      { type: "title", text: "С днём\nрожденияss!" },
-      {
-        type: "paragraph",
-        text: "Пусть впереди будет ещё больше своих людей, спонтанных планов и моментов, которые хочется прожить снова.",
-      },
-      { type: "cover-art", emoji: "♥", label: "С ЛЮБОВЬЮ, ТВОИ" },
-      {
-        type: "caption",
-        text: "Сделано с любовью и небольшим количеством статистики",
-      },
-    ],
+    id: 'finale', art: 'выпускной', label: 'Продолжение следует', bubble: 'GO, да?',
+    blocks: [title('С днём\nрождения,\nТёмчик!'),
+      { type: 'paragraph', text: 'Тебе 22! Пусть рядом всегда будут люди, которые на любое твоё «го?» отвечают «да!» ещё до того, как узнают план.' },
+      caption('Обнимаем! Твои друзья ♥')],
   },
-  {
-    id: "finale",
-    duration: 0,
-    theme: "finale",
-    blocks: [
-      { type: "eyebrow", text: "И ЕЩЁ ОДИН ТРЕК НА БИС" },
-      { type: "title", text: "С днём\nрождения!" },
-      {
-        type: "paragraph",
-        text: "Пусть впереди будет ещё больше своих людей, спонтанных планов и моментов, которые хочется прожить снова.",
-      },
-      { type: "cover-art", emoji: "♥", label: "С ЛЮБОВЬЮ, ТВОИ" },
-      {
-        type: "caption",
-        text: "Сделано с любовью и небольшим количеством статистики",
-      },
-    ],
-  },
-];
+].map((story, index) => ({
+  duration: 0,
+  music: { notes: tracks[index % tracks.length], fade: .8 },
+  ...story,
+  image: media(story.art + '.png'),
+}));
