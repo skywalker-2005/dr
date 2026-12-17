@@ -107,3 +107,99 @@
   .theme-words .ranking li { font-size:14px; line-height:16px; }
   .theme-game .match-photo { height:11dvh; }
 }
+
+/* Первый разворот */
+.opening {
+  position:absolute; inset:0; z-index:8; display:grid; place-items:center;
+  background:var(--dots),var(--rays),linear-gradient(145deg,#150c38,#162047);
+  perspective:1700px; overflow:hidden; animation:curtain 3s both;
+}
+.jacket {
+  position:absolute; width:min(92%,53vh); height:93%; max-width:510px; overflow:hidden;
+  border:5px solid var(--ink); outline:3px solid #fff4dc; transform-origin:left;
+  box-shadow:6px 6px #fff,11px 12px var(--pink),18px 20px 36px #0009;
+  background:var(--dots),var(--pink); animation:unfold 3s cubic-bezier(.35,.02,.29,1) both;
+  display:flex; flex-direction:column; align-items:center; justify-content:end;
+  padding-bottom:4%; font-family:var(--heavy);
+}
+.jacket img { position:absolute; inset:0; width:100%; height:76%; object-fit:cover; object-position:50% 16%; border-bottom:5px solid; }
+.jacket::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#0006,transparent 4%,#fff4 5%,transparent 7%); }
+.jacket-title { color:white; font-size:min(8vw,6vh); font-style:italic; transform:rotate(-6deg); text-transform:uppercase; text-shadow:3px 4px #111,5px 6px var(--cyan); -webkit-text-stroke:.09em #111; paint-order:stroke fill; }
+.jacket-title b { color:var(--lime); font:400 1.6em Bangers,sans-serif; }
+.jacket-date { background:var(--lime); padding:6px 10px; font-size:min(4vw,2.4vh); border:2px solid; transform:rotate(-4deg); }
+.spider-seal {
+  position:absolute; top:6%; right:5%; width:16%; max-width:90px; aspect-ratio:1;
+  border-radius:50%; background-size:500%; background-position:54% 66%;
+  border:3px solid var(--ink); box-shadow:0 0 0 3px #fff,5px 6px var(--ink); transform:rotate(11deg);
+}
+@keyframes curtain { 0%,70% { background-color:#151333; } 78% { opacity:1; } 100% { opacity:0; } }
+@keyframes unfold {
+  0% { transform:translate(25%,65%) rotate(24deg) scale(.42); opacity:0; }
+  24%,65% { transform:rotate(-3deg); opacity:1; }
+  74% { transform:translateX(6%) rotateY(-12deg); }
+  100% { transform:translateX(8%) rotateY(-155deg); }
+}
+.theme-phrases .story-content { background:var(--dots),var(--rays),#fb425a; }
+.theme-traits .story-content { background:var(--grid),linear-gradient(145deg,#3623a1,#1277b9); }
+.fan-list { list-style:none; padding:0; display:grid; gap:clamp(10px,2vh,21px); }
+.fan-list li {
+  display:flex; gap:12px; align-items:center; padding:9px 14px; background:white;
+  font:400 clamp(16px,1.6vw,24px) var(--heavy); border:3px solid; box-shadow:5px 5px;
+  animation:pop .45s calc(.15s + var(--i) * 105ms) backwards;
+}
+.fan-list b { color:var(--pink); font:400 1.5em Bangers,sans-serif; }
+.fan-list li:nth-child(even) { background:var(--lime); transform:rotate(2deg); }
+.theme-phrases .fan-list li { border-radius:22px 22px 22px 0; }
+.theme-phrases .fan-list li:nth-child(even) { border-radius:22px 22px 0; margin-left:5%; }
+.theme-traits .fan-list li:nth-child(odd) { transform:rotate(-2deg); background:#9ffff2; }
+.theme-artists .story-content { background:var(--dots),var(--rays),#4823ab; text-align:center; }
+.artists h1, .artists p {
+  color:white; text-transform:uppercase; font:italic 400 clamp(26px,3vw,48px)/1.08 var(--heavy);
+  transform:rotate(-3deg); text-shadow:3px 3px var(--ink),5px 5px var(--pink);
+}
+.artists p { color:var(--lime); animation:pop .6s .85s backwards; }
+.sound-wave { height:clamp(104px,26vh,260px); margin:16px 0; display:flex; align-items:center; justify-content:center; gap:1.6%; position:relative; }
+.sound-wave i { width:2%; background:var(--cyan); height:75%; box-shadow:3px 3px var(--ink); animation:wave .57s calc(-.19s * var(--i)) alternate infinite ease-in-out; }
+.sound-wave::before, .sound-wave span { position:absolute; height:96%; aspect-ratio:1; border-radius:50%; z-index:1; }
+.sound-wave::before {
+  content:''; border:4px solid; box-shadow:5px 6px #0a052f;
+  background:repeating-radial-gradient(transparent 0 3px,#fff2 3px 4px),conic-gradient(#100b22,#454460,#100b22,#172046,#080824,#565279,#100b22);
+  animation:spin 3.5s linear infinite;
+}
+.sound-wave span { display:grid; place-items:center; background:var(--pink); height:52%; color:white; font:400 clamp(32px,8vh,76px) Bangers,sans-serif; text-shadow:3px 3px var(--ink); animation:pop .65s .4s backwards; }
+@keyframes wave { from { transform:scaleY(.12); } to { transform:scaleY(1); } }
+.spread.theme-greeting { grid-template-columns:100%; grid-template-rows:100%; }
+.theme-greeting .story-content { margin:6px; padding:12px; background:var(--dots),var(--rays),linear-gradient(130deg,#461394,#151133 50%,#a00842); }
+.theme-greeting .story-blocks, .theme-greeting .block-video-message, .clip { height:100%; min-height:0; }
+.clip { display:grid; grid-template-rows:auto minmax(0,1fr); gap:14px; text-align:center; color:white; }
+.clip figcaption { display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap; font:400 clamp(18px,2.6vw,36px) var(--heavy); }
+.clip strong { font-weight:400; text-shadow:2px 2px var(--ink),4px 4px var(--pink); }
+.clip small { font-size:14px; background:var(--lime); color:var(--ink); padding:5px 10px; transform:rotate(-3deg); border:2px solid; }
+.clip video { display:block; margin:auto; max-width:100%; max-height:100%; width:auto; aspect-ratio:9 / 16; height:100%; object-fit:contain; background:#060510; border:3px solid white; }
+.clip a { color:var(--lime); }
+@media(max-width:760px) and (orientation:portrait) {
+  .jacket { height:min(88%,112vw); }
+  .theme-cover .issue { font-size:clamp(9px,2.8vw,13px); max-width:70%; }
+  .fan-list li { padding:5px 10px; }
+  .theme-greeting .story-content { padding:8px; }
+  .clip figcaption { flex-direction:column; }
+  .sound-wave { height:20dvh; }
+  .artists h1, .artists p { font-size:clamp(22px,6vw,34px); }
+  .progress-row { gap:2px; }
+  .progress-segment { min-width:0; }
+  .clip video { width:100%; }
+}
+@media(max-height:650px) {
+  .sound-wave { height:16vh; margin:9px 0; }
+  .fan-list li { padding:3px 7px; font-size:14px; }
+  .fan-list { gap:8px; }
+  .jacket { padding-bottom:2%; }
+}
+@media(prefers-reduced-motion:reduce) { .opening { display:none; } }
+@media(orientation:landscape) and (max-height:650px) {
+  .clip video { width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .sound-wave i:nth-child(odd) { transform:scaleY(.45); }
+  .sound-wave i:nth-child(3n) { transform:scaleY(.7); }
+}

@@ -4,6 +4,7 @@ import useMusic from './useMusic.js';
 import { stories, palette } from './data/stories.js';
 
 export default function App() {
+  const [opening, setOpening] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
@@ -11,6 +12,7 @@ export default function App() {
   const spread = useRef(null);
   const touchStart = useRef(null);
   const story = stories[activeIndex];
+  const theme = story.theme || story.id;
   const [groupIndex, setGroupIndex] = useState(0);
   const group = story.groups?.[groupIndex];
   const colors = { ...palette, ...story.colors };
@@ -27,7 +29,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (activeIndex + 1 >= stories.length || navigator.connection?.saveData) return;
+    if (!stories[activeIndex + 1]?.image || navigator.connection?.saveData) return;
     const nextImage = new Image();
     nextImage.fetchPriority = 'low';
     nextImage.src = stories[activeIndex + 1].image;
@@ -37,10 +39,12 @@ export default function App() {
   const progress = duration ? Math.min((elapsed / duration) * 100, 100) : 0;
 
   const goTo = useCallback((index) => {
+    setOpening(false);
     if (index < 0 || index >= stories.length || index === activeIndex) return;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // Снимок сохраняет выбранные пары и позицию прокрутки на уходящей странице.
       const page = spread.current.cloneNode(true);
+      page.querySelectorAll('video').forEach(video => video.remove());
       const scroll = spread.current.querySelector('.story-content').scrollTop;
       page.inert = true;
       setTurn({ page, scroll, id: activeIndex });
@@ -109,13 +113,13 @@ export default function App() {
   }
 
   return (
-    <main className={`app-shell scene-${story.id}`} style={{
+    <main className={`app-shell scene-${theme}`} style={{
       '--page': colors.page, '--paper': colors.text, '--lime': colors.accent,
       '--pink': colors.secondary, '--direction': direction,
     }}>
       <header className="topbar">
         <button className="brand" onClick={() => goTo(0)}>Итоги <b>GO,</b> да?</button>
-        <div className="tools">
+        {theme !== 'greeting' && <div className="tools">
           <button className="sound-button" onClick={toggleSound} aria-pressed={enabled && !failed}>
             <span className="equalizer" aria-hidden="true"><i/><i/><i/><i/></span>
             {failed ? 'Повторить' : enabled ? 'Звук вкл' : 'Звук выкл'}
@@ -123,27 +127,41 @@ export default function App() {
           <button className="play-toggle" onClick={() => setIsPlaying(!isPlaying)} aria-label={isPlaying ? 'Пауза' : 'Продолжить'}>
             {isPlaying ? 'Ⅱ' : '▶'}
           </button>
-        </div>
+        </div>}
       </header>
       <section className={`book ${direction > 0 ? 'forward' : 'backward'}`}
         style={{ '--sheet': colors.background }}
         aria-label={`Страница ${activeIndex+1} из ${stories.length}`}
         onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onClick={handleStoryClick}>
-        <div ref={spread} className={`spread theme-${story.id}`} key={story.id}>
-          <div className="illustration">
+        <div ref={spread} className={`spread theme-${theme}`} key={story.id}>
+          {story.image && <div className="illustration">
             <img key={groupIndex} src={group?.image || story.image} alt={group?.city || story.art.replaceAll('_',' ')} />
             {group && <span className="location-tag">{group.tag || group.city}</span>}
             <span className="issue">{story.label}</span>
+            {activeIndex === 0 && <span className="spider-seal" aria-label="Эмблема паука" role="img"
+              style={{backgroundImage: `url("${story.image}")`}} />}
             {story.bubble && <div className="bubble">{story.bubble}</div>}
-          </div>
+          </div>}
           <div className="story-content"
             onPlay={() => setVideoPlaying(true)}
             onPause={event => setVideoPlaying([...event.currentTarget.querySelectorAll('video')].some(video => !video.paused))}>
             <StoryBlocks blocks={story.blocks} groups={story.groups} groupIndex={groupIndex} onGroup={setGroupIndex} />
+            {theme === 'artists' && <button className="action" onClick={next}>Узнать →</button>}
             {activeIndex === 0 && <button className="action" onClick={next}>Открыть комикс →</button>}
             {activeIndex === stories.length-1 && <button className="action" onClick={() => goTo(0)}>С начала ↻</button>}
           </div>
         </div>
+        {opening && <button type="button" className="opening" aria-label="Пропустить заставку"
+          onClick={() => setOpening(false)} onAnimationEnd={event => {
+            if (event.animationName === 'unfold') setOpening(false);
+          }}>
+          <span className="jacket">
+            <img src={stories[0].image} alt="" />
+            <span className="jacket-title">Итоги <b>GO,</b> да?</span>
+            <span className="jacket-date">{stories[0].label}</span>
+            <span className="spider-seal" style={{backgroundImage: `url("${stories[0].image}")`}} />
+          </span>
+        </button>}
         {turn && <div key={turn.id} className="leaf" aria-hidden="true" onAnimationEnd={() => setTurn(null)}>
           <div className="leaf-front" ref={node => {
             if (!node || node.firstChild) return;

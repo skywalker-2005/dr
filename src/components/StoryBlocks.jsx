@@ -34,27 +34,33 @@ function PhotoGrid({ items }) {
   );
 }
 
-function VideoMessage({ src, poster, from }) {
+function VideoMessage({ src, poster, from, index, total }) {
   const [unavailable, setUnavailable] = React.useState(false);
-
-  if (!src || unavailable) {
-    return (
-      <div className="video-card">
-        <MediaPlaceholder label="Видео-поздравление" emoji="▶" className="video-fallback" />
-        <span className="video-from">{from}</span>
-      </div>
-    );
-  }
-
   return (
-    <div className="video-card">
-      <video controls playsInline preload="metadata" poster={poster || undefined} onError={() => setUnavailable(true)}>
-        <source src={src} type="video/mp4" />
-        Ваш браузер не поддерживает видео.
-      </video>
-      <span className="video-from">{from}</span>
-    </div>
+    <figure className="clip">
+      <figcaption>
+        {total && <small>Поздравление {index + 1} / {total}</small>}
+        <strong>{from}</strong>
+      </figcaption>
+      {src && !unavailable ? (
+        <video controls playsInline preload="metadata" poster={poster || undefined}
+          src={src} aria-label={`Поздравление от ${from}`} onError={() => setUnavailable(true)} />
+      ) : (
+        <p>Видео недоступно. {src && <a href={src}>Открыть файл</a>}</p>
+      )}
+    </figure>
   );
+}
+
+function Artists() {
+  return <div className="artists">
+    <h1>Ваш топ-исполнителей этого года,</h1>
+    <div className="sound-wave" aria-hidden="true">
+      {Array.from({ length: 25 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
+      <span>?</span>
+    </div>
+    <p>Кто же это?</p>
+  </div>;
 }
 
 function Photo({ src, alt, label, ratio = '1', tilt = 0, fit = 'cover', focus, radius }) {
@@ -110,6 +116,12 @@ function Ranking({ items }) {
 
 function renderBlock(block, options) {
   switch (block.type) {
+    case 'artists':
+      return <Artists />;
+    case 'fan-list':
+      return <ol className="fan-list">{block.items.map((item, i) =>
+        <li key={i} style={{ '--i': i }}><b>{i+1}</b>{block.quotes ? '«' + item + '»' : item}</li>
+      )}</ol>;
     case 'masthead':
       return <h1 className="masthead">Итоги <em>GO,</em> да?</h1>;
     case 'totem':

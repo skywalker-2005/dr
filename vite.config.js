@@ -1,3 +1,4 @@
+import { dirname, basename } from 'node:path';
 import { cpSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -19,7 +20,11 @@ export default defineConfig(({ command, isPreview }) => ({
     name: 'copy-recap-media',
     apply: 'build',
     writeBundle({ dir }) {
-      cpSync('public/media', dir + '/media', { recursive: true });
+      cpSync('public/media', dir + '/media', {
+        recursive: true,
+        // MP4 из video уже включены Vite через import.meta.glob.
+        filter: path => basename(dirname(path)) !== 'video' || !/\.(mp4|MP4)$/.test(path),
+      });
     },
   }],
 }));
